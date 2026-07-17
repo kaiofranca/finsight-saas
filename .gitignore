@@ -29,6 +29,7 @@ dist-ssr
 # spec-kit
 PROGRESSO.md
 REQUISITOS.md
+/specs
 .specify
 .agents
 

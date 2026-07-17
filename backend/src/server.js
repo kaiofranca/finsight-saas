@@ -3,6 +3,7 @@ import cors from 'cors';
 import 'dotenv/config';
 import './config/db.js';
 import pool from './config/db.js';
+import authRoutes from './routes/authRoutes.js';
 
 // 1. Cria o servidor web
 const app = express();
@@ -10,6 +11,9 @@ const app = express();
 // 2. Configurações gerais (Middlewares)
 app.use(cors()); // Permite que o frontend converse com backend
 app.use(express.json());
+
+// Rotas da API
+app.use('/api/auth', authRoutes);
 
 // 3. Define a porta. Pega do .env, e se não existir, usa a 4000.
 const PORT = process.env.PORT || 4000;
