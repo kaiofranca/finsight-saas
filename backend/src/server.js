@@ -2,21 +2,34 @@ import express from 'express';
 import cors from 'cors';
 import 'dotenv/config';
 import './config/db.js';
+import pool from './config/db.js';
 
-// 1. Cria a aplicação (o servidor web)
+// 1. Cria o servidor web
 const app = express();
 
 // 2. Configurações gerais (Middlewares)
-app.use(cors()); // Permite que o seu frontend (na porta 3000) converse com este backend
-app.use(express.json()); // Ensina o servidor a ler os dados que o frontend envia no formato JSON
+app.use(cors()); // Permite que o frontend converse com backend
+app.use(express.json());
 
 // 3. Define a porta. Pega do .env, e se não existir, usa a 4000.
 const PORT = process.env.PORT || 4000;
 
-// 4. Cria a nossa primeira Rota (Endpoint)
-// Quando alguém fizer uma requisição "GET" no caminho "/", execute esta função:
-app.get('/', (req, res) => {
-    res.status(200).send('Deu certo!')
+app.get('/', async (req, res) => {
+    try {
+        const result = await pool.query(`
+           SELECT table_name 
+           FROM information_schema.tables
+           WHERE table_schema = 'public'
+        `);
+
+        res.status(200).json({
+            message: "tabelas criadas",
+            tabelas: result.rows.map(row => row.table_name)
+        })
+    } catch (error) {
+        res.status(500).json({ erro: error.message })
+
+    }
 });
 
 // 5. Liga o servidor para ficar escutando requisições
