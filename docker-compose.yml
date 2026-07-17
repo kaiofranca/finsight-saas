@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  # Serviço do Banco de Dados
+  db:
+    image: postgres:15-alpine # Usa a imagem oficial do Postgres (versão super leve "alpine")
+    container_name: finsight_db
+    restart: always # Se o banco der erro e cair, o Docker levanta ele de novo sozinho
+    environment:
+      # Pega as senhas do arquivo .env que acabamos de criar
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-finsight}
+    ports:
+      - "5432:5432" # Expõe a porta do banco para a sua máquina conseguir acessar
+    volumes:
+      - pgdata:/var/lib/postgresql/data # Salva os dados no HD da sua máquina. Se o contêiner for destruído, os dados não se perdem!
+
+# Declaração do volume que citamos acima
+volumes:
+  pgdata:
