@@ -1,5 +1,5 @@
 import { createStatement } from '../repositories/statement.repository.js';
-import { processCashFlowAsync } from '../services/csvProcessor.service.js';
+import { processCashFlowAsync, processBillingAsync } from '../services/csvProcessor.service.js';
 
 export const handleFileUpload = async (req, res) => {
     try {
@@ -24,9 +24,8 @@ export const handleFileUpload = async (req, res) => {
         if (type === 'cash_flow') {
             processCashFlowAsync(statement.id, userId, file.path);
         } else if (type === 'billing') {
-            // Processamento assíncrono para faturamento (Fase 5)
+            processBillingAsync(statement.id, userId, file.path);
         }
-        // mockAsyncProcess(statement.id, file.path, type);
 
         return res.status(202).json({
             message: 'Arquivo recebido com sucesso. O processamento ocorrerá em segundo plano.',
@@ -34,6 +33,23 @@ export const handleFileUpload = async (req, res) => {
         });
     } catch (error) {
         console.error('Erro no upload:', error);
+        return res.status(500).json({ error: 'Erro interno no servidor.' });
+    }
+};
+
+export const getStatements = async (req, res) => {
+    try {
+        const userId = req.user ? req.user.id : null; 
+        if (!userId) {
+             return res.status(401).json({ error: 'Usuário não autenticado.' });
+        }
+
+        const { getStatementsByUser } = await import('../repositories/statement.repository.js');
+        const statements = await getStatementsByUser(userId);
+        
+        return res.status(200).json(statements);
+    } catch (error) {
+        console.error('Erro ao buscar statements:', error);
         return res.status(500).json({ error: 'Erro interno no servidor.' });
     }
 };

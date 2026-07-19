@@ -20,3 +20,14 @@ export const updateStatementStatus = async (statementId, status, errorMsg = null
     );
     return result.rows[0];
 };
+
+export const getStatementsByUser = async (userId) => {
+    const result = await pool.query(
+        `SELECT id, original_filename, type, status, created_at, error_message 
+         FROM statements 
+         WHERE user_id = $1 
+         ORDER BY created_at DESC;`,
+        [userId]
+    );
+    return result.rows;
+};
