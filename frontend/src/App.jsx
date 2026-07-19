@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
+import UploadPage from './pages/UploadPage';
 
 function App() {
   return (
@@ -11,6 +12,7 @@ function App() {
           <h1 className="text-3xl font-bold text-gray-900">Dashboard (Em breve)</h1>
         </div>
       } />
+      <Route path="/upload" element={<UploadPage />} />
     </Routes>
   );
 }

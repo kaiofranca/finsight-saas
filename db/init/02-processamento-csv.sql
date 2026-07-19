@@ -1,6 +1,8 @@
 -- Migration: 02-processamento-csv
 -- Criação de tabelas para importação de extratos e relatórios
 
+ALTER TABLE statements ADD COLUMN IF NOT EXISTS type VARCHAR(50) NOT NULL DEFAULT 'cash_flow';
+
 CREATE TABLE IF NOT EXISTS statements (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
