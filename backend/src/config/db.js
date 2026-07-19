@@ -6,7 +6,11 @@ dotenv.config({ path: '../.env' });
 const { Pool } = pg;
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL
+    user: process.env.DB_USER || 'postgres',
+    host: 'db',
+    database: process.env.DB_NAME || 'finsightDB',
+    password: process.env.DB_PASSWORD || 'postgres',
+    port: process.env.DB_PORT || 5432,
 });
 
 // Tentando conectar assim que esse arquivo for lido
