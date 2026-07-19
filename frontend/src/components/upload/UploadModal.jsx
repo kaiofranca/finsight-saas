@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import FileDropzone from '../components/upload/FileDropzone';
-import { uploadFile } from '../services/upload.service';
+import FileDropzone from './FileDropzone';
+import { uploadFile } from '../../services/upload.service';
 
-const UploadPage = () => {
+const UploadModal = ({ isOpen, onClose, onUploadSuccess }) => {
     const [statusMessage, setStatusMessage] = useState('');
     const [isError, setIsError] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+
+    if (!isOpen) return null;
 
     const handleFileSelect = async (file, type) => {
         try {
@@ -16,6 +18,14 @@ const UploadPage = () => {
             const response = await uploadFile(file, type);
             setStatusMessage(response.message || 'Arquivo recebido com sucesso. Processamento em segundo plano.');
             setIsError(false);
+            
+            // Aguarda 1,5s e fecha o modal atualizando a lista
+            setTimeout(() => {
+                onUploadSuccess();
+                onClose();
+                setStatusMessage('');
+            }, 1500);
+
         } catch (error) {
             setIsError(true);
             if (error.response && error.response.data && error.response.data.error) {
@@ -29,10 +39,19 @@ const UploadPage = () => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-3xl mx-auto bg-white p-8 rounded-xl shadow-sm border border-gray-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm transition-opacity">
+            <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl p-8 animate-[fadeIn_0.2s_ease-out]">
+                <button 
+                    onClick={onClose}
+                    className="absolute top-6 right-6 text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+                
                 <div className="mb-8 text-center">
-                    <h2 className="text-3xl font-bold text-gray-900">Importação de Dados</h2>
+                    <h2 className="text-3xl font-bold text-gray-900">Nova Importação</h2>
                     <p className="mt-2 text-gray-600">Envie suas planilhas para que o FinSight processe automaticamente.</p>
                 </div>
 
@@ -50,4 +69,4 @@ const UploadPage = () => {
     );
 };
 
-export default UploadPage;
+export default UploadModal;

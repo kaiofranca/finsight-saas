@@ -48,11 +48,11 @@ const FileDropzone = ({ onFileSelect }) => {
     };
 
     return (
-        <div className="w-full max-w-2xl mx-auto flex flex-col gap-4">
+        <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">
             <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium text-gray-700">Tipo de Planilha</label>
+                <label className="text-base font-medium text-gray-700">Tipo de Planilha</label>
                 <select
-                    className="p-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
+                    className="p-3 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-lg"
                     value={selectedType}
                     onChange={(e) => setSelectedType(e.target.value)}
                 >
@@ -63,7 +63,7 @@ const FileDropzone = ({ onFileSelect }) => {
             </div>
 
             <div 
-                className={`relative flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-lg transition-colors ${dragActive ? 'border-indigo-600 bg-indigo-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100'}`}
+                className={`relative flex flex-col items-center justify-center p-16 min-h-[400px] border-2 border-dashed rounded-xl transition-colors ${dragActive ? 'border-indigo-600 bg-indigo-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100'}`}
                 onDragEnter={handleDrag}
                 onDragLeave={handleDrag}
                 onDragOver={handleDrag}
