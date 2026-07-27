@@ -74,7 +74,7 @@ export const getStatementAnalytics = async (statementId, userId) => {
 
     if (statement.type === 'cash_flow') {
         const txRes = await pool.query(
-            `SELECT id, transaction_date, description, amount, type
+            `SELECT id, TO_CHAR(transaction_date, 'YYYY-MM-DD') AS formatted_date, description, amount, type
              FROM transactions
              WHERE statement_id = $1 AND user_id = $2
              ORDER BY transaction_date ASC;`,
@@ -90,7 +90,7 @@ export const getStatementAnalytics = async (statementId, userId) => {
         txRes.rows.forEach(row => {
             const amt = parseFloat(row.amount);
             const isReceita = receitaTypes.includes(row.type?.toLowerCase());
-            const dateStr = new Date(row.transaction_date).toISOString().split('T')[0];
+            const dateStr = row.formatted_date || new Date().toISOString().split('T')[0];
 
             if (!timeSeriesMap[dateStr]) {
                 timeSeriesMap[dateStr] = { date: dateStr, inflow: 0, outflow: 0 };

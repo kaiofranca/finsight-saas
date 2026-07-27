@@ -7,12 +7,15 @@ const parseDateValue = (val) => {
     if (!val) return null;
     
     if (val instanceof Date) {
-        return isNaN(val.getTime()) ? null : val;
+        if (isNaN(val.getTime())) return null;
+        return new Date(Date.UTC(val.getUTCFullYear(), val.getUTCMonth(), val.getUTCDate(), 12, 0, 0));
     }
 
     if (typeof val === 'number') {
         if (val > 40000 && val < 60000) {
-            return new Date(Math.round((val - 25569) * 86400 * 1000));
+            const utcDays = Math.floor(val - 25569);
+            const tempDate = new Date(utcDays * 86400 * 1000);
+            return new Date(Date.UTC(tempDate.getUTCFullYear(), tempDate.getUTCMonth(), tempDate.getUTCDate(), 12, 0, 0));
         }
         return null;
     }
@@ -27,13 +30,27 @@ const parseDateValue = (val) => {
             const month = parseInt(parts[1], 10) - 1;
             const year = parseInt(parts[2], 10);
             if (!isNaN(day) && !isNaN(month) && !isNaN(year)) {
-                return new Date(year, month, day);
+                return new Date(Date.UTC(year, month, day, 12, 0, 0));
+            }
+        }
+    }
+
+    if (str.includes('-')) {
+        const cleanStr = str.split('T')[0].split(' ')[0];
+        const parts = cleanStr.split('-');
+        if (parts.length === 3) {
+            const year = parseInt(parts[0], 10);
+            const month = parseInt(parts[1], 10) - 1;
+            const day = parseInt(parts[2], 10);
+            if (!isNaN(year) && !isNaN(month) && !isNaN(day)) {
+                return new Date(Date.UTC(year, month, day, 12, 0, 0));
             }
         }
     }
 
     const d = new Date(str);
-    return isNaN(d.getTime()) ? null : d;
+    if (isNaN(d.getTime())) return null;
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0));
 };
 
 const deleteTempFile = (p) => {
@@ -72,7 +89,7 @@ export const processCashFlowAsync = async (statementId, userId, filePath) => {
         const creditCol = headers.findIndex(h => h.includes('CRÉDITO') || h.includes('CREDITO'));
         const debitCol = headers.findIndex(h => h.includes('DÉBITO') || h.includes('DEBITO'));
 
-        // Encontra a primeira data válida da planilha para usar de fallback para transferências sem data explícita
+        // Encontra a primeira data válida da planilha para uso como alinhamento da transferência de saldo
         let fallbackDate = null;
         for (let i = headerIdx + 1; i < rawRows.length; i++) {
             const row = Object.values(rawRows[i] || {});
