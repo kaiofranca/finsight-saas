@@ -5,6 +5,7 @@ import './config/db.js';
 import pool from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import uploadRoutes from './routes/upload.routes.js';
+import dashboardRoutes from './routes/dashboard.routes.js';
 
 // 1. Cria o servidor web
 const app = express();
@@ -16,6 +17,7 @@ app.use(express.json());
 // Rotas da API
 app.use('/api/auth', authRoutes);
 app.use('/api/statements', uploadRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
 // 3. Define a porta. Pega do .env, e se não existir, usa a 4000.
 const PORT = process.env.PORT || 4000;
