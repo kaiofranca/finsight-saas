@@ -18,8 +18,8 @@ export const getUserDashboardSummary = async (userId) => {
     // 2. Agregação de transações de fluxo de caixa (receitas/entradas vs despesas/saídas)
     const txResult = await pool.query(
         `SELECT 
-            COALESCE(SUM(CASE WHEN LOWER(type) IN ('receita', 'inflow', 'entrada', 'receitas') THEN amount ELSE 0 END), 0)::numeric AS total_inflow,
-            COALESCE(SUM(CASE WHEN LOWER(type) IN ('despesa', 'outflow', 'saida', 'saída', 'despesas') THEN amount ELSE 0 END), 0)::numeric AS total_outflow,
+            COALESCE(SUM(CASE WHEN LOWER(type) IN ('receita', 'income', 'inflow', 'entrada', 'receitas', 'crédito', 'credito') THEN amount ELSE 0 END), 0)::numeric AS total_inflow,
+            COALESCE(SUM(CASE WHEN LOWER(type) IN ('despesa', 'expense', 'outflow', 'saida', 'saída', 'despesas', 'débito', 'debito') THEN amount ELSE 0 END), 0)::numeric AS total_outflow,
             COUNT(*)::int AS tx_count
          FROM transactions
          WHERE user_id = $1;`,
@@ -85,9 +85,11 @@ export const getStatementAnalytics = async (statementId, userId) => {
         let totalOutflow = 0;
         const timeSeriesMap = {};
 
+        const receitaTypes = ['receita', 'income', 'inflow', 'entrada', 'receitas', 'crédito', 'credito'];
+
         txRes.rows.forEach(row => {
             const amt = parseFloat(row.amount);
-            const isReceita = ['receita', 'inflow', 'entrada', 'receitas'].includes(row.type?.toLowerCase());
+            const isReceita = receitaTypes.includes(row.type?.toLowerCase());
             const dateStr = new Date(row.transaction_date).toISOString().split('T')[0];
 
             if (!timeSeriesMap[dateStr]) {

@@ -6,15 +6,20 @@ import { updateStatementStatus } from '../repositories/statement.repository.js';
 const parseDateValue = (val) => {
     if (!val) return null;
     
-    // Se for número serial do Excel (ex: 46206)
+    if (val instanceof Date) {
+        return isNaN(val.getTime()) ? null : val;
+    }
+
     if (typeof val === 'number') {
-        return new Date(Math.round((val - 25569) * 86400 * 1000));
+        if (val > 40000 && val < 60000) {
+            return new Date(Math.round((val - 25569) * 86400 * 1000));
+        }
+        return null;
     }
     
     const str = val.toString().trim();
     if (!str || str === '-') return null;
 
-    // Se for data no formato brasileiro DD/MM/YYYY
     if (str.includes('/')) {
         const parts = str.split('/');
         if (parts.length === 3) {
@@ -34,7 +39,6 @@ const parseDateValue = (val) => {
 const deleteTempFile = (p) => {
     try {
         if (!p) return;
-        // Apaga apenas arquivos armazenados no diretório temporário de uploads
         if ((p.includes('/tmp') || p.includes('uploads') || p.includes('multer')) && fs.existsSync(p)) {
             fs.unlinkSync(p);
         }
@@ -47,57 +51,70 @@ export const processCashFlowAsync = async (statementId, userId, filePath) => {
     try {
         const rawRows = await parseCsvFile(filePath, { headers: false });
         
+        let headerIdx = -1;
+        let headers = [];
+
+        for (let i = 0; i < rawRows.length; i++) {
+            const rowStr = Object.values(rawRows[i]).join(' ').toUpperCase();
+            if (rowStr.includes('DATA') && (rowStr.includes('CRÉDITO') || rowStr.includes('CREDITO') || rowStr.includes('DÉBITO') || rowStr.includes('DEBITO'))) {
+                headerIdx = i;
+                headers = Object.values(rawRows[i]).map(c => c ? c.toString().toUpperCase().trim() : '');
+                break;
+            }
+        }
+
+        if (headerIdx === -1) {
+            throw new Error('Não foi possível identificar as colunas (Data, Histórico, Crédito, Débito) na planilha.');
+        }
+
+        const dateCol = headers.findIndex(h => h.includes('DATA'));
+        const descCol = headers.findIndex(h => h.includes('HISTÓRICO') || h.includes('HISTORICO') || h.includes('FORNECEDOR') || h.includes('DESCRIÇÃO'));
+        const creditCol = headers.findIndex(h => h.includes('CRÉDITO') || h.includes('CREDITO'));
+        const debitCol = headers.findIndex(h => h.includes('DÉBITO') || h.includes('DEBITO'));
+
+        // Encontra a primeira data válida da planilha para usar de fallback para transferências sem data explícita
+        let fallbackDate = null;
+        for (let i = headerIdx + 1; i < rawRows.length; i++) {
+            const row = Object.values(rawRows[i] || {});
+            const candidateDate = dateCol !== -1 ? (row[dateCol + 1] || row[dateCol]) : null;
+            const pDate = parseDateValue(candidateDate);
+            if (pDate) {
+                fallbackDate = pDate;
+                break;
+            }
+        }
+        if (!fallbackDate) fallbackDate = new Date();
+
         const transactionsToInsert = [];
         let rowsRejected = 0;
-        let headerMap = null;
-        
-        for (const row of rawRows) {
-            // Procura pela linha de cabeçalho
-            if (!headerMap) {
-                const tempMap = {};
-                
-                for (const [key, value] of Object.entries(row)) {
-                    if (!value) continue;
-                    const valStr = value.toString().toUpperCase().trim();
-                    
-                    if (valStr.includes('DATA')) {
-                        tempMap.date = key;
-                    } else if (valStr.includes('HISTÓRICO') || valStr.includes('HISTORICO') || valStr.includes('FORNECEDOR') || valStr.includes('DESCRIÇÃO') || valStr.includes('DESCRICAO')) { 
-                        if (!tempMap.desc) tempMap.desc = key;
-                    } else if (valStr.includes('CRÉDITO') || valStr.includes('CREDITO') || valStr.includes('ENTRADA')) {
-                        tempMap.credit = key;
-                    } else if (valStr.includes('DÉBITO') || valStr.includes('DEBITO') || valStr.includes('SAÍDA') || valStr.includes('SAIDA')) {
-                        tempMap.debit = key;
-                    }
-                }
-                
-                if (tempMap.date && (tempMap.credit || tempMap.debit)) {
-                    headerMap = tempMap;
-                }
-                continue;
-            }
 
-            // Extração dos dados usando headerMap
-            const rawDate = row[headerMap.date];
-            const rawDesc = headerMap.desc ? row[headerMap.desc] : ''; 
-            const rawCredit = headerMap.credit ? row[headerMap.credit] : 0;
-            const rawDebit = headerMap.debit ? row[headerMap.debit] : 0;
-            
-            const parsedDate = parseDateValue(rawDate);
-            if (!parsedDate) {
-                continue;
-            }
-            
+        for (let i = headerIdx + 1; i < rawRows.length; i++) {
+            const rowObj = rawRows[i];
+            if (!rowObj) continue;
+
+            const row = Object.values(rowObj);
+            if (row.length === 0) continue;
+
+            const rawDate = dateCol !== -1 ? (row[dateCol + 1] || row[dateCol]) : null;
+            const rawDesc = descCol !== -1 ? (row[descCol + 2] || row[descCol + 1] || row[descCol]) : '';
+            const rawCredit = creditCol !== -1 ? (row[creditCol + 1] || row[creditCol]) : 0;
+            const rawDebit = debitCol !== -1 ? (row[debitCol + 1] || row[debitCol]) : 0;
+
             const creditVal = typeof rawCredit === 'number' ? rawCredit : parseFloat((rawCredit || '0').toString().replace(',', '.').replace(/[^\d.-]/g, ''));
             const debitVal = typeof rawDebit === 'number' ? rawDebit : parseFloat((rawDebit || '0').toString().replace(',', '.').replace(/[^\d.-]/g, ''));
-            
-            const hasAmount = !isNaN(creditVal) || !isNaN(debitVal);
-            const isAmountZero = (isNaN(creditVal) || creditVal === 0) && (isNaN(debitVal) || debitVal === 0);
-            
-            if (hasAmount && !isAmountZero) {
-                const type = (debitVal && debitVal > 0) ? 'expense' : 'income';
-                const amount = (debitVal && debitVal > 0) ? debitVal : creditVal;
-                
+
+            const isCredit = !isNaN(creditVal) && creditVal > 0;
+            const isDebit = !isNaN(debitVal) && debitVal > 0;
+
+            if (isCredit || isDebit) {
+                let parsedDate = parseDateValue(rawDate);
+                if (!parsedDate) {
+                    parsedDate = fallbackDate;
+                }
+
+                const type = isCredit ? 'receita' : 'despesa';
+                const amount = isCredit ? creditVal : debitVal;
+
                 transactionsToInsert.push({
                     user_id: userId,
                     statement_id: statementId,
@@ -109,10 +126,6 @@ export const processCashFlowAsync = async (statementId, userId, filePath) => {
             } else {
                 rowsRejected++;
             }
-        }
-        
-        if (!headerMap) {
-            throw new Error('Não foi possível identificar as colunas (Data, Histórico, Crédito, Débito) na planilha.');
         }
 
         if (transactionsToInsert.length > 0) {
@@ -135,64 +148,64 @@ export const processBillingAsync = async (statementId, userId, filePath) => {
     try {
         const rawRows = await parseCsvFile(filePath, { headers: false });
         
+        let headerIdx = -1;
+        let headers = [];
+
+        for (let i = 0; i < rawRows.length; i++) {
+            const rowStr = Object.values(rawRows[i]).join(' ').toUpperCase();
+            if ((rowStr.includes('MÊS') || rowStr.includes('MES')) && rowStr.includes('TOTAL NOTAS')) {
+                headerIdx = i;
+                headers = Object.values(rawRows[i]).map(c => c ? c.toString().toUpperCase().trim() : '');
+                break;
+            }
+        }
+
+        if (headerIdx === -1) {
+            throw new Error('Não foi possível identificar as colunas (Mês, Total Notas, Notas Acertadas) na planilha de Faturamento.');
+        }
+
+        const monthCol = headers.findIndex(h => h.includes('MÊS') || h.includes('MES'));
+        const totalCol = headers.findIndex(h => h.includes('TOTAL NOTAS'));
+        const elimCol = headers.findIndex(h => h.includes('TOTAL ELIMINADAS') || h.includes('ELIMINADAS TOTAL'));
+        const succCol = headers.findIndex(h => h.includes('NOTAS ACERTADAS'));
+
         const reportsToInsert = [];
         let rowsRejected = 0;
-        let headerMap = null;
-        
-        for (const row of rawRows) {
-            if (!headerMap) {
-                const tempMap = {};
-                
-                for (const [key, value] of Object.entries(row)) {
-                    if (!value) continue;
-                    const valStr = value.toString().toUpperCase().trim();
-                    
-                    if (valStr.includes('MÊS') || valStr.includes('MES')) {
-                        tempMap.month = key;
-                    } else if (valStr.includes('TOTAL NOTAS')) {
-                        tempMap.total = key;
-                    } else if (valStr.includes('TOTAL ELIMINADAS') || valStr.includes('ELIMINADAS TOTAL')) {
-                        tempMap.eliminated = key;
-                    } else if (valStr.includes('NOTAS ACERTADAS') || valStr.includes('ACERTADAS')) {
-                        tempMap.success = key;
-                    }
-                }
-                
-                if (tempMap.month && tempMap.total && tempMap.success) {
-                    headerMap = tempMap;
-                }
-                continue;
-            }
 
-            const rawMonth = row[headerMap.month];
-            const rawTotal = row[headerMap.total];
-            const rawElim = headerMap.eliminated ? row[headerMap.eliminated] : 0;
-            const rawSuccess = row[headerMap.success];
-            
+        for (let i = headerIdx + 1; i < rawRows.length; i++) {
+            const rowObj = rawRows[i];
+            if (!rowObj) continue;
+
+            const row = Object.values(rowObj);
+            if (row.length === 0) continue;
+
+            const rawMonth = monthCol !== -1 ? row[monthCol] : row[0];
+            const rawTotal = totalCol !== -1 ? row[totalCol] : 0;
+            const rawElim = elimCol !== -1 ? row[elimCol] : 0;
+            const rawSuccess = succCol !== -1 ? row[succCol] : 0;
+
             if (!rawMonth || rawMonth.toString().toUpperCase() === 'STATUS' || rawMonth.toString().toUpperCase() === 'TOTAL' || rawMonth === 'NaN') {
                 continue;
             }
-            
+
             const totalVal = parseInt(rawTotal || 0, 10);
             const elimVal = parseInt(rawElim || 0, 10);
             const successVal = parseInt(rawSuccess || 0, 10);
-            
-            if (!isNaN(totalVal) && totalVal > 0) {
+
+            const hasData = (!isNaN(totalVal) && totalVal > 0) || (!isNaN(elimVal) && elimVal > 0) || (!isNaN(successVal) && successVal > 0);
+
+            if (hasData) {
                 reportsToInsert.push({
                     user_id: userId,
                     statement_id: statementId,
-                    month_reference: rawMonth.toString().substring(0, 50),
-                    total_notes: totalVal,
+                    month_reference: rawMonth.toString().trim().substring(0, 50),
+                    total_notes: totalVal > 0 ? totalVal : (elimVal + Math.max(0, successVal)),
                     eliminated_notes: elimVal,
-                    success_notes: successVal
+                    success_notes: Math.max(0, successVal)
                 });
             } else {
                 rowsRejected++;
             }
-        }
-        
-        if (!headerMap) {
-            throw new Error('Não foi possível identificar as colunas (Mês, Total Notas, Notas Acertadas) na planilha de Faturamento.');
         }
 
         if (reportsToInsert.length > 0) {
