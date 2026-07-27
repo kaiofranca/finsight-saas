@@ -2,12 +2,13 @@ import pg from 'pg';
 import dotenv from 'dotenv';
 
 dotenv.config({ path: '../.env' });
+dotenv.config();
 
 const { Pool } = pg;
 
 const pool = new Pool({
     user: process.env.DB_USER || 'postgres',
-    host: 'db',
+    host: process.env.DB_HOST || 'db',
     database: process.env.DB_NAME || 'finsightDB',
     password: process.env.DB_PASSWORD || 'postgres',
     port: process.env.DB_PORT || 5432,
