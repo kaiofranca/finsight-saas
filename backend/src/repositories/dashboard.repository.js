@@ -74,7 +74,7 @@ export const getStatementAnalytics = async (statementId, userId) => {
 
     if (statement.type === 'cash_flow') {
         const txRes = await pool.query(
-            `SELECT id, TO_CHAR(transaction_date, 'YYYY-MM-DD') AS formatted_date, description, amount, type
+            `SELECT id, TO_CHAR(transaction_date, 'YYYY-MM-DD') AS formatted_date, description, amount, type, notes
              FROM transactions
              WHERE statement_id = $1 AND user_id = $2
              ORDER BY transaction_date ASC;`,
@@ -84,6 +84,7 @@ export const getStatementAnalytics = async (statementId, userId) => {
         let totalInflow = 0;
         let totalOutflow = 0;
         const timeSeriesMap = {};
+        const costCenterMap = {};
 
         const receitaTypes = ['receita', 'income', 'inflow', 'entrada', 'receitas', 'crédito', 'credito'];
 
@@ -102,10 +103,23 @@ export const getStatementAnalytics = async (statementId, userId) => {
             } else {
                 totalOutflow += amt;
                 timeSeriesMap[dateStr].outflow += amt;
+
+                // Agregação por Centro de Custo (notes)
+                let center = (row.notes || 'Geral').trim().toUpperCase();
+                if (!center || center === '-' || center === 'NULL') center = 'OUTROS';
+
+                costCenterMap[center] = (costCenterMap[center] || 0) + amt;
             }
         });
 
         const timeSeries = Object.values(timeSeriesMap).sort((a, b) => a.date.localeCompare(b.date));
+
+        const costCenterBreakdown = Object.entries(costCenterMap)
+            .map(([name, value]) => ({
+                name,
+                value: parseFloat(value.toFixed(2))
+            }))
+            .sort((a, b) => b.value - a.value);
 
         return {
             statement: {
@@ -124,6 +138,7 @@ export const getStatementAnalytics = async (statementId, userId) => {
                 { type: 'Receitas', amount: totalInflow },
                 { type: 'Despesas', amount: totalOutflow }
             ],
+            costCenterBreakdown,
             timeSeries
         };
     } else {
@@ -156,6 +171,10 @@ export const getStatementAnalytics = async (statementId, userId) => {
             };
         });
 
+        const totalEvaluated = settledInvoices + cancelledInvoices;
+        const successRate = totalEvaluated > 0 ? parseFloat(((settledInvoices / totalEvaluated) * 100).toFixed(2)) : 0;
+        const errorRate = totalEvaluated > 0 ? parseFloat(((cancelledInvoices / totalEvaluated) * 100).toFixed(2)) : 0;
+
         return {
             statement: {
                 id: statement.id,
@@ -166,7 +185,9 @@ export const getStatementAnalytics = async (statementId, userId) => {
             kpis: {
                 totalInvoices,
                 settledInvoices,
-                cancelledInvoices
+                cancelledInvoices,
+                successRate,
+                errorRate
             },
             monthlyReport
         };

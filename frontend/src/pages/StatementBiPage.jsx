@@ -3,8 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import HeaderDrawer from '../components/layout/HeaderDrawer';
 import { getStatementAnalytics } from '../services/dashboard.service';
 import { CashFlowBreakdownChart, CashFlowTimeSeriesChart } from '../components/bi/CashFlowChart';
+import { CostCenterPieChart } from '../components/bi/CostCenterPieChart';
 import { BillingMonthlyChart, BillingDistributionChart } from '../components/bi/BillingChart';
-import { ArrowLeft, FileText, Calendar, DollarSign, Wallet, CheckCircle2, XCircle, ListFilter, Activity } from 'lucide-react';
+import { ArrowLeft, FileText, Calendar, DollarSign, Wallet, CheckCircle2, XCircle, ListFilter, Activity, Percent, AlertTriangle } from 'lucide-react';
 
 const StatementBiPage = () => {
   const { id } = useParams();
@@ -155,7 +156,7 @@ const StatementBiPage = () => {
                   </div>
                 </div>
 
-                {/* Charts Grid */}
+                {/* Charts Grid: Breakdown (1 col) + TimeSeries (2 col) */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                   <div className="lg:col-span-1">
                     <CashFlowBreakdownChart breakdown={analytics.cashFlowBreakdown} />
@@ -164,13 +165,20 @@ const StatementBiPage = () => {
                     <CashFlowTimeSeriesChart timeSeries={analytics.timeSeries} />
                   </div>
                 </div>
+
+                {/* Second Charts Row: Cost Center Pie Chart */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="lg:col-span-1">
+                    <CostCenterPieChart costCenterBreakdown={analytics.costCenterBreakdown} />
+                  </div>
+                </div>
               </>
             ) : (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                   <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-gray-500 uppercase">Total Notas Emitidas</span>
+                      <span className="text-xs font-semibold text-gray-500 uppercase">Notas Emitidas</span>
                       <FileText className="w-4 h-4 text-indigo-600" />
                     </div>
                     <p className="text-2xl font-bold text-indigo-600">{formatNumber(analytics.kpis.totalInvoices)}</p>
@@ -190,6 +198,22 @@ const StatementBiPage = () => {
                       <XCircle className="w-4 h-4 text-rose-600" />
                     </div>
                     <p className="text-2xl font-bold text-rose-600">{formatNumber(analytics.kpis.cancelledInvoices)}</p>
+                  </div>
+
+                  <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-gray-500 uppercase">Taxa de Acerto</span>
+                      <Percent className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <p className="text-2xl font-bold text-emerald-600">{analytics.kpis.successRate}%</p>
+                  </div>
+
+                  <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-xs">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-gray-500 uppercase">Taxa de Erro</span>
+                      <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    </div>
+                    <p className="text-2xl font-bold text-rose-600">{analytics.kpis.errorRate}%</p>
                   </div>
                 </div>
 

@@ -7,8 +7,7 @@ const parseDateValue = (val) => {
     if (!val) return null;
     
     if (val instanceof Date) {
-        if (isNaN(val.getTime())) return null;
-        return new Date(Date.UTC(val.getUTCFullYear(), val.getUTCMonth(), val.getUTCDate(), 12, 0, 0));
+        return isNaN(val.getTime()) ? null : val;
     }
 
     if (typeof val === 'number') {
@@ -86,6 +85,7 @@ export const processCashFlowAsync = async (statementId, userId, filePath) => {
 
         const dateCol = headers.findIndex(h => h.includes('DATA'));
         const descCol = headers.findIndex(h => h.includes('HISTÓRICO') || h.includes('HISTORICO') || h.includes('FORNECEDOR') || h.includes('DESCRIÇÃO'));
+        const costCenterCol = headers.findIndex(h => h.includes('CENTRO') || h.includes('CUSTO'));
         const creditCol = headers.findIndex(h => h.includes('CRÉDITO') || h.includes('CREDITO'));
         const debitCol = headers.findIndex(h => h.includes('DÉBITO') || h.includes('DEBITO'));
 
@@ -114,6 +114,7 @@ export const processCashFlowAsync = async (statementId, userId, filePath) => {
 
             const rawDate = dateCol !== -1 ? (row[dateCol + 1] || row[dateCol]) : null;
             const rawDesc = descCol !== -1 ? (row[descCol + 2] || row[descCol + 1] || row[descCol]) : '';
+            const rawCostCenterCandidate = costCenterCol !== -1 ? (row[costCenterCol + 1] || row[costCenterCol]) : '';
             const rawCredit = creditCol !== -1 ? (row[creditCol + 1] || row[creditCol]) : 0;
             const rawDebit = debitCol !== -1 ? (row[debitCol + 1] || row[debitCol]) : 0;
 
@@ -132,13 +133,19 @@ export const processCashFlowAsync = async (statementId, userId, filePath) => {
                 const type = isCredit ? 'receita' : 'despesa';
                 const amount = isCredit ? creditVal : debitVal;
 
+                let notesVal = 'Geral';
+                if (rawCostCenterCandidate && typeof rawCostCenterCandidate === 'string' && isNaN(parseFloat(rawCostCenterCandidate)) && rawCostCenterCandidate !== '-') {
+                    notesVal = rawCostCenterCandidate.trim();
+                }
+
                 transactionsToInsert.push({
                     user_id: userId,
                     statement_id: statementId,
                     transaction_date: parsedDate,
                     description: rawDesc ? rawDesc.toString().substring(0, 255) : 'Sem descrição',
                     amount: amount,
-                    type: type
+                    type: type,
+                    notes: notesVal
                 });
             } else {
                 rowsRejected++;
